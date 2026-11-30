@@ -11,13 +11,15 @@
       "bundleIdentifier": "com.jeet0740.returnradar",
       "infoPlist": {
         "NSCameraUsageDescription": "Take a photo of a receipt to attach to a purchase.",
-        "NSPhotoLibraryUsageDescription": "Select receipt photos to save with your purchases."
+        "NSPhotoLibraryUsageDescription": "Select receipt photos to save with your purchases.",
+        "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {
       "package": "com.jeet0740.returnradar",
       "permissions": [
-        "POST_NOTIFICATIONS"
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.RECORD_AUDIO"
       ]
     },
     "plugins": [
@@ -33,7 +35,11 @@
       "expo-sqlite",
       "expo-status-bar",
       "expo-font"
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "f1cc1521-bea1-4439-bffc-ad12b75f44b0"
+      }
+    }
   }
 }
-
