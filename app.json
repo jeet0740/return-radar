@@ -7,7 +7,7 @@
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "supportsTablet": true,
+      "supportsTablet": false,
       "bundleIdentifier": "com.jeet0740.returnradar",
       "infoPlist": {
         "NSCameraUsageDescription": "Take a photo of a receipt to attach to a purchase.",
@@ -18,8 +18,7 @@
     "android": {
       "package": "com.jeet0740.returnradar",
       "permissions": [
-        "android.permission.POST_NOTIFICATIONS",
-        "android.permission.RECORD_AUDIO"
+        "android.permission.POST_NOTIFICATIONS"
       ]
     },
     "plugins": [
@@ -40,6 +39,12 @@
       "eas": {
         "projectId": "f1cc1521-bea1-4439-bffc-ad12b75f44b0"
       }
+    },
+    "icon": "./assets/icon.png",
+    "splash": {
+      "image": "./assets/splash.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#17243F"
     }
   }
 }
