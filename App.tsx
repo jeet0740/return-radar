@@ -10,6 +10,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
+import * as DocumentPicker from 'expo-document-picker';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { listPurchases, removePurchase, savePurchase, setNotificationIds } from './src/database';
 import { cancelReminders, scheduleReminders, ensureNotificationPermission, DEFAULT_OFFSETS, testReminder } from './src/reminders';
@@ -305,6 +306,49 @@ function AppContent() {
       await Sharing.shareAsync(uri, { mimeType: 'application/json', dialogTitle: 'Export ReturnRadar data' });
     } catch (error) { Alert.alert('Export failed', String(error)); }
   }
+  async function restoreBackup() {
+    try {
+      const picked = await DocumentPicker.getDocumentAsync({ type: ['application/json', 'public.json'], copyToCacheDirectory: true });
+      if (picked.canceled) return;
+      const file = picked.assets[0];
+      if (file.size && file.size > 100 * 1024 * 1024) throw new Error('Backup exceeds 100 MB.');
+      const data = JSON.parse(await FileSystem.readAsStringAsync(file.uri));
+      if (data.version !== 1 || !Array.isArray(data.purchases) || !data.images || typeof data.images !== 'object') throw new Error('Unsupported backup format.');
+      const records: Purchase[] = data.purchases;
+      for (const p of records) {
+        if (!p || !['id','title','store','purchaseDate','returnDeadline','warrantyDeadline','notes','receiptUri','createdAt'].every(k => typeof (p as any)[k] === 'string') || !p.id || !p.title.trim() || !p.store.trim() || !Number.isFinite(p.price) || p.price < 0 || !['active','returned','kept'].includes(p.status) || !parseDate(p.purchaseDate) || !parseDate(p.returnDeadline) || (p.warrantyDeadline && !parseDate(p.warrantyDeadline))) throw new Error('Invalid purchase in backup.');
+        if (p.receiptUri && (typeof data.images[p.receiptUri] !== 'string' || !/^[A-Za-z0-9+/=\s]+$/.test(data.images[p.receiptUri]))) throw new Error('Missing or invalid receipt image.');
+      }
+      Alert.alert('Restore backup?', 'Existing purchases will be kept. Matching IDs will be skipped. Your current settings will remain unchanged.', [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Restore', onPress: () => { void (async () => {
+          let count = 0;
+          try {
+            const existing = new Set((await listPurchases()).map(p => p.id));
+            const images = new Map<string,string>();
+            for (const p of records) {
+              if (existing.has(p.id)) continue;
+              let receiptUri = '';
+              if (p.receiptUri) {
+                receiptUri = images.get(p.receiptUri) ?? '';
+                if (!receiptUri) {
+                  if (!FileSystem.documentDirectory) throw new Error('Storage unavailable.');
+                  receiptUri = FileSystem.documentDirectory + 'restored-' + Date.now() + '-' + Math.random().toString(36).slice(2) + '.jpg';
+                  await FileSystem.writeAsStringAsync(receiptUri, data.images[p.receiptUri], { encoding: FileSystem.EncodingType.Base64 });
+                  images.set(p.receiptUri, receiptUri);
+                }
+              }
+              const saved = await savePurchase({ title:p.title, store:p.store, price:p.price, purchaseDate:p.purchaseDate, returnDeadline:p.returnDeadline, warrantyDeadline:p.warrantyDeadline, status:p.status, notes:p.notes, receiptUri }, { ...p, notificationIds: [] });
+              existing.add(p.id); count++;
+              try { await setNotificationIds(saved.id, remindersEnabled ? await scheduleReminders(saved, offsets) : []); } catch (e) { console.warn('Restore reminder failed', e); }
+            }
+            await reload();
+            Alert.alert('Restore complete', count + ' purchases restored. Existing records were kept.');
+          } catch (e) { await reload(); Alert.alert('Restore interrupted', count + ' purchases restored before the error: ' + String(e)); }
+        })(); } }
+      ]);
+    } catch (e) { Alert.alert('Restore failed', String(e)); }
+  }
   async function chooseTheme(option: ThemeOption) {
     setThemeOption(option); await AsyncStorage.setItem('theme', option);
   }
@@ -493,6 +537,7 @@ function AppContent() {
           {actionButton('Test notification (15 seconds)', () => { void testReminder().then(() => Alert.alert('Test scheduled', 'Go to your Home Screen and wait 15 seconds.')).catch(e => Alert.alert('Notification error', String(e))); }, 'notifications-outline', true)}
           {actionButton('Refresh all reminders', () => { void toggleReminders(remindersEnabled); }, 'refresh-outline', true)}
         </View>
+        <View style={{ marginBottom: 12 }}>{actionButton('Restore backup', () => { void restoreBackup(); }, 'cloud-download-outline', true)}</View>
         <Pressable onPress={() => { void exportData(); }} style={{ ...panel, padding: 17, marginBottom: 24, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <IconBox name="share-outline" tint={c.brand} background={c.muted}/>
           <View style={{ flex: 1 }}>
