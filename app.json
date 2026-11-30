@@ -33,18 +33,22 @@
       "expo-sharing",
       "expo-sqlite",
       "expo-status-bar",
-      "expo-font"
+      "expo-font",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash.png",
+          "imageWidth": 300,
+          "resizeMode": "contain",
+          "backgroundColor": "#17243F"
+        }
+      ]
     ],
     "extra": {
       "eas": {
         "projectId": "f1cc1521-bea1-4439-bffc-ad12b75f44b0"
       }
     },
-    "icon": "./assets/icon.png",
-    "splash": {
-      "image": "./assets/splash.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#17243F"
-    }
+    "icon": "./assets/icon.png"
   }
 }
