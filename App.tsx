@@ -20,7 +20,8 @@ import { Purchase, PurchaseInput, PurchaseStatus } from './src/types';
 import { addDays, dateToday, daysUntil, deadlineLabel, displayDate, money, parseDate, purchaseUrgency } from './src/utils';
 
 type Tab = 'home' | 'purchases' | 'deadlines' | 'settings';
-type Filter = 'all' | 'active' | 'expired' | 'returned';
+type Filter = 'all' | 'active' | 'expired' | 'returned' | 'kept' | 'soon' | 'warranty' | 'receipt';
+type Sort = 'latest' | 'oldest' | 'deadline' | 'price';
 type ThemeOption = 'system' | 'light' | 'dark';
 type Form = {
   title: string; store: string; price: string; purchaseDate: string; returnDays: string;
@@ -112,6 +113,7 @@ function AppContent() {
   const [detail, setDetail] = useState<Purchase | null>(null);
   const [filter, setFilter] = useState<Filter>('all');
   const [search, setSearch] = useState('');
+  const [sort, setSort] = useState<Sort>('latest');
   const [remindersEnabled, setRemindersEnabled] = useState(true);
   const [offsets, setOffsets] = useState<number[]>(DEFAULT_OFFSETS);
   const [reminderBusy, setReminderBusy] = useState(false);
@@ -138,12 +140,16 @@ function AppContent() {
   const expired = active.filter(p => p.returnDeadline && daysUntil(p.returnDeadline) < 0);
   const warranties = purchases.filter(p => p.warrantyDeadline && daysUntil(p.warrantyDeadline) >= 0);
   const visible = useMemo(() => purchases.filter(p => {
-    const matches = `${p.title} ${p.store} ${p.notes}`.toLowerCase().includes(search.toLowerCase());
+    const matches = `${p.title} ${p.store} ${p.notes}`.toLowerCase().includes(search.trim().toLowerCase());
     if (!matches) return false;
     return filter === 'all' || (filter === 'active' && p.status === 'active' && !(p.returnDeadline && daysUntil(p.returnDeadline) < 0))
       || (filter === 'expired' && p.status === 'active' && p.returnDeadline && daysUntil(p.returnDeadline) < 0)
-      || (filter === 'returned' && p.status === 'returned');
-  }), [purchases, filter, search]);
+      || (filter === 'returned' && p.status === 'returned')
+      || (filter === 'kept' && p.status === 'kept')
+      || (filter === 'soon' && p.status === 'active' && !!p.returnDeadline && daysUntil(p.returnDeadline) >= 0 && daysUntil(p.returnDeadline) <= 7)
+      || (filter === 'warranty' && p.status !== 'returned' && !!p.warrantyDeadline && daysUntil(p.warrantyDeadline) >= 0)
+      || (filter === 'receipt' && !!p.receiptUri);
+  }).sort((a,b) => sort === 'price' ? b.price-a.price : sort === 'deadline' ? (a.returnDeadline || '9999').localeCompare(b.returnDeadline || '9999') : sort === 'oldest' ? a.purchaseDate.localeCompare(b.purchaseDate) : b.purchaseDate.localeCompare(a.purchaseDate)), [purchases, filter, search, sort]);
 
   const panel = { backgroundColor: c.surface, borderColor: c.border, borderWidth: 1, borderRadius: 20 };
   const subtitle = { color: c.secondary, fontSize: 13 } as const;
@@ -455,7 +461,7 @@ function AppContent() {
   function purchasesScreen() {
     const options: { key: Filter; label: string }[] = [
       { key: 'all', label: 'All' }, { key: 'active', label: 'Active' },
-      { key: 'expired', label: 'Expired' }, { key: 'returned', label: 'Returned' }
+      { key: 'expired', label: 'Expired' }, { key: 'returned', label: 'Returned' }, { key: 'kept', label: 'Kept' }, { key: 'soon', label: 'Due in 7 days' }, { key: 'warranty', label: 'Warranty' }, { key: 'receipt', label: 'Has receipt' }
     ];
     return <>
       {header('YOUR COLLECTION', 'Purchases', 'Everything you bought, organized in one place.')}
@@ -469,6 +475,9 @@ function AppContent() {
           {options.map(o => <Pressable key={o.key} onPress={() => setFilter(o.key)} style={{ backgroundColor: filter === o.key ? c.brand : c.surface, borderWidth: 1, borderColor: filter === o.key ? c.brand : c.border, paddingHorizontal: 19, paddingVertical: 11, borderRadius: 25, marginRight: 8 }}>
             <Text style={{ color: filter === o.key ? '#FFFFFF' : c.secondary, fontWeight: '800', fontSize: 12 }}>{o.label}</Text>
           </Pressable>)}
+        </ScrollView>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 12 }}>
+          {([{key:'latest',label:'Newest'}, {key:'oldest',label:'Oldest'}, {key:'deadline',label:'Deadline'}, {key:'price',label:'Highest price'}] as {key:Sort;label:string}[]).map(o => <Pressable key={o.key} onPress={() => setSort(o.key)} style={{ padding: 10, marginRight: 6, borderRadius: 10, backgroundColor: sort === o.key ? c.muted : c.surface }}><Text style={{ color: sort === o.key ? c.brand : c.secondary, fontWeight: '700' }}>{o.label}</Text></Pressable>)}
         </ScrollView>
         {sectionHeader('Saved purchases', visible.length)}
         {visible.length ? visible.map(purchaseCard) : emptyState('receipt-outline', 'No matching purchases', 'Add a purchase or try a different search or filter.', purchases.length === 0)}
