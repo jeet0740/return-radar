@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  ActivityIndicator, Alert, Appearance, Image, KeyboardAvoidingView, Modal,
+  ActivityIndicator, Alert, Appearance, Image, KeyboardAvoidingView, Linking, Modal,
   Platform, Pressable, ScrollView, StatusBar as NativeStatusBar, StyleSheet,
   Text, TextInput, View
 } from 'react-native';
@@ -558,6 +558,12 @@ function AppContent() {
         <View style={{ ...panel, padding: 18, marginBottom: 16 }}>
           <Text style={{ color: c.text, fontWeight: '800', marginBottom: 8 }}>Your privacy matters</Text>
           <Text style={{ ...subtitle, lineHeight: 21 }}>Your purchases and receipt photos stay on this device. No login, tracking, or server uploads. Exports are unencrypted; share them carefully. Retail return periods must be verified with each store.</Text>
+          {([{ label: 'Privacy Policy', url: 'https://jeet0740.github.io/return-radar/privacy.html' }, { label: 'Help & Support', url: 'https://jeet0740.github.io/return-radar/' }]).map(link => (
+            <Pressable key={link.url} accessibilityRole="link" onPress={() => { Linking.openURL(link.url).catch(() => Alert.alert('Unable to open link', 'Please try again later.')); }} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 12 }}>
+              <Text style={{ color: c.brand, fontWeight: '700' }}>{link.label}</Text>
+              <Ionicons name="chevron-forward" color={c.brand} size={18}/>
+            </Pressable>
+          ))}
         </View>
         <View style={{ ...panel, padding: 18, marginBottom: 16 }}>
           <Text style={{ color: c.text, fontWeight: '800', marginBottom: 8 }}>Terms of use</Text>
